@@ -1,0 +1,37 @@
+# /etc/systemd/system/wxpush.service
+# Install: sudo cp deploy/wxpush.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#          sudo systemctl enable --now wxpush
+# Secrets live in /etc/wxpush/wxpush.env (root:wxpush, chmod 640), never in this unit file.
+[Unit]
+Description=wxpush - WeChat Official Account push relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wxpush
+Group=wxpush
+WorkingDirectory=/opt/wxpush
+EnvironmentFile=/etc/wxpush/wxpush.env
+# Shared SQLite state lives in /var/lib/wxpush (created and owned by systemd).
+StateDirectory=wxpush
+ReadWritePaths=/var/lib/wxpush
+Environment=WXPUSH_DB_PATH=/var/lib/wxpush/wxpush.sqlite3
+# Multiple workers are safe: nonces/idempotency/token/cover cache are shared via SQLite.
+# Override WXPUSH_WORKERS in the env file to scale (start with 2).
+ExecStart=/opt/wxpush/.venv/bin/python -m server
+Restart=on-failure
+RestartSec=3
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

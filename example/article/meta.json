@@ -1,0 +1,9 @@
+{
+  "title": "示例文章：本机生成，服务器代推",
+  "author": "作者名",
+  "digest": "这是一段不超过 120 字的摘要。",
+  "cover": "cover.jpg",
+  "content_source_url": "https://example.com/post/1",
+  "need_open_comment": 1,
+  "only_fans_can_comment": 0
+}
