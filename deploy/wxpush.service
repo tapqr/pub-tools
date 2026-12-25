@@ -1,7 +1,8 @@
 # /etc/systemd/system/wxpush.service
-# Install: sudo cp deploy/wxpush.service /etc/systemd/system/ && sudo systemctl daemon-reload
-#          sudo systemctl enable --now wxpush
-# Secrets live in /etc/wxpush/wxpush.env (root:wxpush, chmod 640), never in this unit file.
+# 安装（软链接，git pull 后配置自动跟随仓库更新）：
+#   sudo ln -sf /opt/wxpush/deploy/wxpush.service /etc/systemd/system/wxpush.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now wxpush
+# 密钥放在 /opt/wxpush/.env（已在 .gitignore 中忽略，root:wxpush chmod 640），不在本单元文件里。
 [Unit]
 Description=wxpush - WeChat Official Account push relay
 After=network-online.target
@@ -12,7 +13,7 @@ Type=simple
 User=wxpush
 Group=wxpush
 WorkingDirectory=/opt/wxpush
-EnvironmentFile=/etc/wxpush/wxpush.env
+EnvironmentFile=/opt/wxpush/.env
 # Shared SQLite state lives in /var/lib/wxpush (created and owned by systemd).
 StateDirectory=wxpush
 ReadWritePaths=/var/lib/wxpush
