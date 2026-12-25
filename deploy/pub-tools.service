@@ -2,7 +2,7 @@
 # 安装（软链接，git pull 后配置自动跟随仓库更新）：
 #   sudo ln -sf /apt/servers/pub-tools/deploy/pub-tools.service /etc/systemd/system/pub-tools.service
 #   sudo systemctl daemon-reload && sudo systemctl enable --now pub-tools
-# 密钥放在 /apt/servers/pub-tools/.env（已在 .gitignore 中忽略，root:pub-tools chmod 640），不在本单元文件里。
+# 密钥放在 /apt/servers/pub-tools/.env（已在 .gitignore 中忽略，root:ming chmod 640），不在本单元文件里。
 [Unit]
 Description=pub-tools - WeChat Official Account push relay
 After=network-online.target
@@ -10,8 +10,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=pub-tools
-Group=pub-tools
+User=ming
+Group=ming
 WorkingDirectory=/apt/servers/pub-tools
 EnvironmentFile=/apt/servers/pub-tools/.env
 # Shared SQLite state lives in /var/lib/pub-tools (created and owned by systemd).

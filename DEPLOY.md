@@ -41,12 +41,13 @@ AppSecret 只保存在服务器上，本机只需要一个与服务器共享的 
 
 ## 3. 服务器部署
 
-以下命令假设代码放在 `/apt/servers/pub-tools`，服务以系统用户 `pub-tools` 运行。
+以下命令假设代码放在 `/apt/servers/pub-tools`，服务以系统用户 `ming` 运行。
 
-### 3.1 创建用户并用 git 拉取代码
+### 3.1 用 git 拉取代码
+
+服务使用服务器已有用户 `ming`（可用 `id ming` 确认），无需创建新用户。
 
 ```bash
-sudo useradd -r -s /usr/sbin/nologin pub-tools
 sudo git clone <你的仓库地址> /apt/servers/pub-tools
 ```
 
@@ -91,7 +92,7 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 其余保持默认即可（默认值见第 6 节）。设置权限：
 
 ```bash
-sudo chown root:pub-tools /apt/servers/pub-tools/.env
+sudo chown root:ming /apt/servers/pub-tools/.env
 sudo chmod 640 /apt/servers/pub-tools/.env
 ```
 
@@ -158,11 +159,11 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ```bash
 sudo mkdir -p /var/lib/pub-tools /apt/logs/pubtools
-sudo chown pub-tools:pub-tools /var/lib/pub-tools /apt/logs/pubtools
+sudo chown ming:ming /var/lib/pub-tools /apt/logs/pubtools
 sudo chmod 750 /var/lib/pub-tools /apt/logs/pubtools
 ```
 
-> `/var/lib/pub-tools` 必须对 `pub-tools` 用户可写，否则启动时报 `unable to open database file`。
+> `/var/lib/pub-tools` 必须对 `ming` 用户可写，否则启动时报 `unable to open database file`。
 > `deploy/run.sh` 的可执行位已由 git 跟踪（100755），`git clone` / `git pull` 后无需再手动 `chmod`。
 
 **第二步：放置启动脚本与 Supervisor 配置**
@@ -466,7 +467,7 @@ SQLite schema 由 `store.py` 启动时 `CREATE TABLE IF NOT EXISTS` 维护；当
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 启动即退出，日志 `missing required env vars` | `/apt/servers/pub-tools/.env` 缺必填项 | 检查三项必填变量与文件权限（`pub-tools` 用户需可读，`root:pub-tools 640`） |
+| 启动即退出，日志 `missing required env vars` | `/apt/servers/pub-tools/.env` 缺必填项 | 检查三项必填变量与文件权限（`ming` 用户需可读，`root:ming 640`） |
 | 启动报 `PUB_TOOLS_MAX_BODY_BYTES is too small ...` | 调小了 body 上限但没调 bundle 上限 | 保持 body ≥ bundle × 4/3 + 64KB，或同步调小 bundle |
 | 启动报 `unable to open database file` | systemd 未创建状态目录，或手工运行 `python -m server` 时目录不存在 | 用 systemd 启动（自动建 `/var/lib/pub-tools`）；手工运行时先 `mkdir -p data` |
 | 推送 401 `bad_signature` | 两端密钥不一致；中间有代理改写了 path/method | 核对 `PUB_TOOLS_SHARED_SECRET`；确认经 Nginx 转发后 `request.url.path` 仍为 `/v1/push` |
@@ -489,7 +490,7 @@ SQLite schema 由 `store.py` 启动时 `CREATE TABLE IF NOT EXISTS` 维护；当
 
 ## 10. 上线前检查清单
 
-- [ ] `/apt/servers/pub-tools/.env` 权限 `640 root:pub-tools`，`PUB_TOOLS_SHARED_SECRET` ≥ 32 位随机串，未提交到版本库
+- [ ] `/apt/servers/pub-tools/.env` 权限 `640 root:ming`，`PUB_TOOLS_SHARED_SECRET` ≥ 32 位随机串，未提交到版本库
 - [ ] 公众号后台 IP 白名单只含服务器公网 IP
 - [ ] `/healthz` 返回 200，未签名 POST 返回 401
 - [ ] 本机推送一篇测试文章成功，草稿箱可见、正文图片正常显示
