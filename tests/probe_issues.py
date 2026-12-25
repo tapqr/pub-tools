@@ -1,4 +1,4 @@
-"""Adversarial probes against the current wxpush code. Run before fixing."""
+"""Adversarial probes against the current pub-tools code. Run before fixing."""
 from __future__ import annotations
 
 import base64
@@ -115,9 +115,9 @@ def p8_idem_not_signed():
     body = b'{"mode":"draft"}'
     ts = str(int(time.time()))
     headers = {
-        "x-wxpush-timestamp": ts,
-        "x-wxpush-nonce": "probe-nonce-0001",
-        "x-wxpush-signature": sign(SECRET, "POST", "/v1/push", ts, "probe-nonce-0001", body, "original-key"),
+        "x-pub-tools-timestamp": ts,
+        "x-pub-tools-nonce": "probe-nonce-0001",
+        "x-pub-tools-signature": sign(SECRET, "POST", "/v1/push", ts, "probe-nonce-0001", body, "original-key"),
         "x-idempotency-key": "original-key",
     }
     verify_request(SECRET, headers, body, 300, NonceStore())

@@ -1,4 +1,4 @@
-"""SQLite-backed shared state so several wxpush instances can run safely.
+"""SQLite-backed shared state so several pub-tools instances can run safely.
 
 Holds: replay nonces, idempotency claims/results, the WeChat access_token and
 the cover material cache. WAL mode plus BEGIN IMMEDIATE transactions give

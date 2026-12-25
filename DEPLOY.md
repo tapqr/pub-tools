@@ -1,9 +1,9 @@
-# wxpush 部署说明
+# pub-tools 部署说明
 
-本机生成文章 → 固定 IP 服务器上的 wxpush 服务（带 HMAC 认证）→ 微信公众平台接口。
+本机生成文章 → 固定 IP 服务器上的 pub-tools 服务（带 HMAC 认证）→ 微信公众平台接口。
 AppSecret 只保存在服务器上，本机只需要一个与服务器共享的 HMAC 密钥。
 
-适用版本：当前仓库（`server/__main__.py` 支持 `WXPUSH_WORKERS`，状态落 SQLite）。
+适用版本：当前仓库（`server/__main__.py` 支持 `PUB_TOOLS_WORKERS`，状态落 SQLite）。
 
 ---
 
@@ -13,8 +13,8 @@ AppSecret 只保存在服务器上，本机只需要一个与服务器共享的 
  本机（Windows / macOS / Linux）                固定 IP 服务器（Linux）                  微信
 ┌──────────────────────────────┐        ┌──────────────────────────────────┐      ┌──────────────┐
 │ client/push.py               │  HTTPS │ Nginx (TLS, 限流)                │      │ api.weixin.  │
-│  打包 zip → base64 → HMAC 签名│──────▶│   └─▶ wxpush (127.0.0.1:8787)    │─────▶│ qq.com       │
-│  WXPUSH_SHARED_SECRET        │        │        WX_APPSECRET (仅此处)     │      │              │
+│  打包 zip → base64 → HMAC 签名│──────▶│   └─▶ pub-tools (127.0.0.1:8787)    │─────▶│ qq.com       │
+│  PUB_TOOLS_SHARED_SECRET        │        │        WX_APPSECRET (仅此处)     │      │              │
 │  不接触 AppSecret / token     │        │        SQLite 共享状态            │      │              │
 └──────────────────────────────┘        └──────────────────────────────────┘      └──────────────┘
 ```
@@ -41,13 +41,13 @@ AppSecret 只保存在服务器上，本机只需要一个与服务器共享的 
 
 ## 3. 服务器部署
 
-以下命令假设代码放在 `/opt/wxpush`，服务以系统用户 `wxpush` 运行。
+以下命令假设代码放在 `/opt/pub-tools`，服务以系统用户 `pub-tools` 运行。
 
 ### 3.1 创建用户并用 git 拉取代码
 
 ```bash
-sudo useradd -r -s /usr/sbin/nologin wxpush
-sudo git clone <你的仓库地址> /opt/wxpush
+sudo useradd -r -s /usr/sbin/nologin pub-tools
+sudo git clone <你的仓库地址> /opt/pub-tools
 ```
 
 > 用 git 管理代码后，升级只需 `sudo git pull`（见 8.4），不用再手工拷贝文件。
@@ -56,7 +56,7 @@ sudo git clone <你的仓库地址> /opt/wxpush
 ### 3.2 安装依赖（独立虚拟环境）
 
 ```bash
-cd /opt/wxpush
+cd /opt/pub-tools
 sudo python3 -m venv .venv
 sudo .venv/bin/pip install --upgrade pip
 sudo .venv/bin/pip install -r requirements.txt
@@ -69,7 +69,7 @@ sudo .venv/bin/pip install -r requirements.txt
 配置直接放在项目根目录的 `.env`（已在 `.gitignore` 中忽略，**不会**被 `git pull` 覆盖）：
 
 ```bash
-cd /opt/wxpush
+cd /opt/pub-tools
 sudo cp .env.example .env
 sudo nano .env
 ```
@@ -79,7 +79,7 @@ sudo nano .env
 ```dotenv
 WX_APPID=wx你的appid
 WX_APPSECRET=你的appsecret
-WXPUSH_SHARED_SECRET=<随机串，至少 32 字符>
+PUB_TOOLS_SHARED_SECRET=<随机串，至少 32 字符>
 ```
 
 生成随机串：
@@ -91,8 +91,8 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 其余保持默认即可（默认值见第 6 节）。设置权限：
 
 ```bash
-sudo chown root:wxpush /opt/wxpush/.env
-sudo chmod 640 /opt/wxpush/.env
+sudo chown root:pub-tools /opt/pub-tools/.env
+sudo chmod 640 /opt/pub-tools/.env
 ```
 
 > `.env` 里含真实密钥，已被 `.gitignore` 忽略，不要 `git add -f` 提交，也不要放在 `article` 目录里。
@@ -102,22 +102,22 @@ sudo chmod 640 /opt/wxpush/.env
 不要复制单元文件，直接软链接到仓库里的版本，后续 `git pull` 更新配置后只需 `daemon-reload`：
 
 ```bash
-sudo ln -sf /opt/wxpush/deploy/wxpush.service /etc/systemd/system/wxpush.service
+sudo ln -sf /opt/pub-tools/deploy/pub-tools.service /etc/systemd/system/pub-tools.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now wxpush
-sudo systemctl status wxpush --no-pager
+sudo systemctl enable --now pub-tools
+sudo systemctl status pub-tools --no-pager
 ```
 
 单元文件做了三件事：
 
-- `EnvironmentFile=/opt/wxpush/.env` 注入密钥；
-- `StateDirectory=wxpush` 由 systemd 创建 `/var/lib/wxpush` 并归属 `wxpush`，SQLite 默认放在这里（`WXPUSH_DB_PATH=/var/lib/wxpush/wxpush.sqlite3`）；
-- `ProtectSystem=strict` + `ReadWritePaths=/var/lib/wxpush`，进程只能写这一个目录。
+- `EnvironmentFile=/opt/pub-tools/.env` 注入密钥；
+- `StateDirectory=pub-tools` 由 systemd 创建 `/var/lib/pub-tools` 并归属 `pub-tools`，SQLite 默认放在这里（`PUB_TOOLS_DB_PATH=/var/lib/pub-tools/pub-tools.sqlite3`）；
+- `ProtectSystem=strict` + `ReadWritePaths=/var/lib/pub-tools`，进程只能写这一个目录。
 
 本机自检：
 
 ```bash
-curl -s http://127.0.0.1:8787/healthz          # {"ok":true,"service":"wxpush"}
+curl -s http://127.0.0.1:8787/healthz          # {"ok":true,"service":"pub-tools"}
 curl -s -o /dev/null -w "%{http_code}\n" -X POST http://127.0.0.1:8787/v1/push \
      -H "Content-Type: application/json" -d '{"mode":"draft"}'   # 401
 ```
@@ -125,13 +125,13 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST http://127.0.0.1:8787/v1/push \
 ### 3.5 配置 Nginx 与 TLS
 
 ```bash
-sudo ln -sf /opt/wxpush/deploy/nginx-wxpush.conf /etc/nginx/conf.d/wxpush.conf
-# 把仓库里 deploy/nginx-wxpush.conf 的 server_name 和证书路径改成你的域名；证书可用 certbot 申请：
+sudo ln -sf /opt/pub-tools/deploy/nginx-pub-tools.conf /etc/nginx/conf.d/pub-tools.conf
+# 把仓库里 deploy/nginx-pub-tools.conf 的 server_name 和证书路径改成你的域名；证书可用 certbot 申请：
 sudo certbot certonly --nginx -d push.example.com
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-> 用软链接后，改动仓库里的 `deploy/nginx-wxpush.conf` 即生效（`git pull` 后记得 `sudo nginx -t && sudo systemctl reload nginx`）。若 certbot 自动改写了该文件，请把有意的改动提交回仓库，避免工作区变脏。
+> 用软链接后，改动仓库里的 `deploy/nginx-pub-tools.conf` 即生效（`git pull` 后记得 `sudo nginx -t && sudo systemctl reload nginx`）。若 certbot 自动改写了该文件，请把有意的改动提交回仓库，避免工作区变脏。
 
 需要按实际情况修改的地方：
 
@@ -141,7 +141,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | `ssl_certificate` / `ssl_certificate_key` | 实际证书路径 |
 | `http2 on;` | 需要 Nginx ≥ 1.25.1。更老的版本删掉这一行，把 `listen 443 ssl;` 改成 `listen 443 ssl http2;` |
 | `limit_req ... rate=10r/m` | 推送频率上限（每客户端 IP 每分钟 10 次，突发 5） |
-| `client_max_body_size 32m` | 必须大于 `WXPUSH_MAX_BODY_BYTES`（默认 28MB） |
+| `client_max_body_size 32m` | 必须大于 `PUB_TOOLS_MAX_BODY_BYTES`（默认 28MB） |
 | `# allow ... / # deny all;` | 可选：只允许你的出口 IP 访问 `/v1/push` |
 
 ### 3.6 配置公众号 IP 白名单
@@ -157,22 +157,22 @@ sudo nginx -t && sudo systemctl reload nginx
 **第一步：代替 systemd 的 `StateDirectory`，手动建目录并授权**
 
 ```bash
-sudo mkdir -p /var/lib/wxpush /var/log/wxpush
-sudo chown wxpush:wxpush /var/lib/wxpush /var/log/wxpush
-sudo chmod 750 /var/lib/wxpush /var/log/wxpush
-sudo chmod 750 /opt/wxpush/deploy/run.sh     # 启动脚本需可执行
+sudo mkdir -p /var/lib/pub-tools /var/log/pub-tools
+sudo chown pub-tools:pub-tools /var/lib/pub-tools /var/log/pub-tools
+sudo chmod 750 /var/lib/pub-tools /var/log/pub-tools
+sudo chmod 750 /opt/pub-tools/deploy/run.sh     # 启动脚本需可执行
 ```
 
-> `/var/lib/wxpush` 必须对 `wxpush` 用户可写，否则启动时报 `unable to open database file`。
+> `/var/lib/pub-tools` 必须对 `pub-tools` 用户可写，否则启动时报 `unable to open database file`。
 
 **第二步：放置启动脚本与 Supervisor 配置**
 
-`deploy/run.sh` 负责加载 `/opt/wxpush/.env` 再 `exec` 服务进程，因此密钥不会写进 Supervisor 配置文件。配置里的 `environment=` 只传 `WXPUSH_ENV_FILE` 等非敏感变量。
+`deploy/run.sh` 负责加载 `/opt/pub-tools/.env` 再 `exec` 服务进程，因此密钥不会写进 Supervisor 配置文件。配置里的 `environment=` 只传 `PUB_TOOLS_ENV_FILE` 等非敏感变量。
 
 ```bash
-# 配置文件位置：Debian/Ubuntu 为 /etc/supervisor/conf.d/wxpush.conf
-#               RHEL/CentOS 为 /etc/supervisord.d/wxpush.ini
-sudo ln -sf /opt/wxpush/deploy/supervisor-wxpush.conf /etc/supervisor/conf.d/wxpush.conf
+# 配置文件位置：Debian/Ubuntu 为 /etc/supervisor/conf.d/pub-tools.conf
+#               RHEL/CentOS 为 /etc/supervisord.d/pub-tools.ini
+sudo ln -sf /opt/pub-tools/deploy/supervisor-pub-tools.conf /etc/supervisor/conf.d/pub-tools.conf
 ```
 
 **第三步：加载并启动**
@@ -180,7 +180,7 @@ sudo ln -sf /opt/wxpush/deploy/supervisor-wxpush.conf /etc/supervisor/conf.d/wxp
 ```bash
 sudo supervisorctl reread
 sudo supervisorctl update
-sudo supervisorctl status wxpush
+sudo supervisorctl status pub-tools
 ```
 
 `status` 显示 `RUNNING` 即可，再按 3.4 末尾的两条 `curl` 自检。
@@ -197,19 +197,19 @@ sudo systemctl enable --now supervisord
 **日常操作**
 
 ```bash
-sudo supervisorctl restart wxpush          # 改完 /opt/wxpush/.env 后重启
-sudo supervisorctl tail -f wxpush stderr   # 看错误日志
-sudo supervisorctl tail -f wxpush          # 看标准输出日志
-sudo supervisorctl stop wxpush             # 停止
+sudo supervisorctl restart pub-tools          # 改完 /opt/pub-tools/.env 后重启
+sudo supervisorctl tail -f pub-tools stderr   # 看错误日志
+sudo supervisorctl tail -f pub-tools          # 看标准输出日志
+sudo supervisorctl stop pub-tools             # 停止
 ```
 
 **Supervisor 下需要注意的五点**
 
 | 事项 | 说明 |
 |---|---|
-| 不要同时启用 systemd 单元 | 两者都会监听 8787，同时启用会启动失败。用了 Supervisor 就不要再 `systemctl enable wxpush` |
-| 扩容不要用 `numprocs` | 多个 program 进程会争抢同一端口而失败。改 `WXPUSH_WORKERS`（写在 `/opt/wxpush/.env` 里）让 uvicorn 自己开 worker |
-| 日志位置 | 默认写到 `/var/log/wxpush/wxpush.out.log` 与 `wxpush.err.log`，由 Supervisor 按 20MB × 5 轮转；不再用 `journalctl -u wxpush` |
+| 不要同时启用 systemd 单元 | 两者都会监听 8787，同时启用会启动失败。用了 Supervisor 就不要再 `systemctl enable pub-tools` |
+| 扩容不要用 `numprocs` | 多个 program 进程会争抢同一端口而失败。改 `PUB_TOOLS_WORKERS`（写在 `/opt/pub-tools/.env` 里）让 uvicorn 自己开 worker |
+| 日志位置 | 默认写到 `/var/log/pub-tools/pub-tools.out.log` 与 `pub-tools.err.log`，由 Supervisor 按 20MB × 5 轮转；不再用 `journalctl -u pub-tools` |
 | `.env` 需是 shell 可加载格式 | 每行 `KEY=value`，不要写 `export`，值里不要有未加引号的空格或 `$`；用 `secrets.token_urlsafe` 生成的密钥是安全的 |
 | `stopasgroup=true` / `killasgroup=true` | 已在配置里，停止时会把 uvicorn 的 worker 子进程一起收掉，避免端口残留 |
 
@@ -268,16 +268,16 @@ my-article/
 Linux / macOS：
 
 ```bash
-export WXPUSH_SERVER="https://push.example.com"
-export WXPUSH_SHARED_SECRET="与服务器 /opt/wxpush/.env 中相同的值"
+export PUB_TOOLS_SERVER="https://push.example.com"
+export PUB_TOOLS_SHARED_SECRET="与服务器 /opt/pub-tools/.env 中相同的值"
 python3 client/push.py --dir ./my-article                    # 默认 --mode draft
 ```
 
 Windows PowerShell：
 
 ```powershell
-$env:WXPUSH_SERVER = "https://push.example.com"
-$env:WXPUSH_SHARED_SECRET = "..."
+$env:PUB_TOOLS_SERVER = "https://push.example.com"
+$env:PUB_TOOLS_SHARED_SECRET = "..."
 python client\push.py --dir .\my-article
 ```
 
@@ -286,8 +286,8 @@ python client\push.py --dir .\my-article
 | 参数 | 说明 |
 |---|---|
 | `--dir` | 文章目录（必须含 `meta.json`） |
-| `--server` | 服务地址，默认取 `WXPUSH_SERVER` |
-| `--secret` | 共享密钥，默认取 `WXPUSH_SHARED_SECRET`（建议用环境变量，避免进命令历史） |
+| `--server` | 服务地址，默认取 `PUB_TOOLS_SERVER` |
+| `--secret` | 共享密钥，默认取 `PUB_TOOLS_SHARED_SECRET`（建议用环境变量，避免进命令历史） |
 | `--mode draft\|publish` | `draft` 写草稿箱（默认）；`publish` 建草稿后提交发布（需企业已认证） |
 | `--idempotency-key` | 默认取 bundle 的 SHA-256 前 32 位，**同一内容重试不会重复建草稿**；同内容确实要再发一篇时手工指定一个新 key |
 | `--timeout` | HTTP 超时，默认 120 秒 |
@@ -315,19 +315,19 @@ python client\push.py --dir .\my-article
 Linux 用 cron 或 systemd timer，密钥放权限 600 的 env 文件，不要写在 crontab 行里：
 
 ```bash
-# ~/.config/wxpush/client.env  (chmod 600)
-WXPUSH_SERVER=https://push.example.com
-WXPUSH_SHARED_SECRET=与服务器相同的值
+# ~/.config/pub-tools/client.env  (chmod 600)
+PUB_TOOLS_SERVER=https://push.example.com
+PUB_TOOLS_SHARED_SECRET=与服务器相同的值
 ```
 
 ```cron
 # crontab -e   每天 08:00 推送 ./article
-0 8 * * * cd /home/me/wxpush && set -a && . /home/me/.config/wxpush/client.env && set +a && /usr/bin/python3 client/push.py --dir ./article >> /home/me/wxpush/push.log 2>&1
+0 8 * * * cd /home/me/pub-tools && set -a && . /home/me/.config/pub-tools/client.env && set +a && /usr/bin/python3 client/push.py --dir ./article >> /home/me/pub-tools/push.log 2>&1
 ```
 
 > cron 不会加载 shell profile，所以要在命令里显式 source env 文件。
 
-Windows 任务计划程序：程序填 `python.exe`，参数填 `client\push.py --dir D:\articles\today`；在任务属性里设置环境变量（或用一个调用脚本先设置 `$env:WXPUSH_SERVER` / `$env:WXPUSH_SHARED_SECRET` 再执行）。密钥会以当前用户环境变量形式保存在本机，注意该账号的登录安全。
+Windows 任务计划程序：程序填 `python.exe`，参数填 `client\push.py --dir D:\articles\today`；在任务属性里设置环境变量（或用一个调用脚本先设置 `$env:PUB_TOOLS_SERVER` / `$env:PUB_TOOLS_SHARED_SECRET` 再执行）。密钥会以当前用户环境变量形式保存在本机，注意该账号的登录安全。
 
 ---
 
@@ -339,10 +339,10 @@ Windows 任务计划程序：程序填 `python.exe`，参数填 `client\push.py 
 
 | 头 | 说明 |
 |---|---|
-| `X-WxPush-Timestamp` | Unix 秒，与服务器时间偏差 ≤ `WXPUSH_MAX_SKEW_SECONDS`（默认 300） |
-| `X-WxPush-Nonce` | 8–64 字符随机串，服务端按 SQLite 记录去重 |
+| `X-Pub-Tools-Timestamp` | Unix 秒，与服务器时间偏差 ≤ `PUB_TOOLS_MAX_SKEW_SECONDS`（默认 300） |
+| `X-Pub-Tools-Nonce` | 8–64 字符随机串，服务端按 SQLite 记录去重 |
 | `X-Idempotency-Key` | 可选，≤ 128 字符；参与签名 |
-| `X-WxPush-Signature` | 见下 |
+| `X-Pub-Tools-Signature` | 见下 |
 
 签名（hex，小写）：
 
@@ -357,7 +357,7 @@ signature = hex(HMAC_SHA256(shared_secret, canonical))
 {"mode": "draft", "bundle_base64": "<zip 的 base64>"}
 ```
 
-zip 内结构即第 4.1 节的目录；大小上限 `WXPUSH_MAX_BUNDLE_BYTES`（默认 20MB），base64 后整体不得超过 `WXPUSH_MAX_BODY_BYTES`（默认 28MB），超过返回 `413`。
+zip 内结构即第 4.1 节的目录；大小上限 `PUB_TOOLS_MAX_BUNDLE_BYTES`（默认 20MB），base64 后整体不得超过 `PUB_TOOLS_MAX_BODY_BYTES`（默认 28MB），超过返回 `413`。
 
 错误响应统一格式：
 
@@ -373,7 +373,7 @@ zip 内结构即第 4.1 节的目录；大小上限 `WXPUSH_MAX_BUNDLE_BYTES`（
 | 401 | `stale_timestamp` | 本机与服务器时间偏差过大，检查 NTP |
 | 401 | `bad_signature` | 密钥不一致，或 method / path / 幂等键 / body 被改动 |
 | 401 | `replay` | nonce 已用过（重发请重新签名、换 nonce） |
-| 403 | `ip_not_allowed` | 仅在直连服务并配置 `WXPUSH_ALLOWED_IPS` 时出现 |
+| 403 | `ip_not_allowed` | 仅在直连服务并配置 `PUB_TOOLS_ALLOWED_IPS` 时出现 |
 | 403 | `wechat_api_error` + `errcode=48001` | 账号无发布权限（`publish` 需企业已认证），改用 `draft` |
 | 409 | `idempotency_conflict` | 同一幂等键配了不同的请求体 |
 | 409 | `idempotency_in_progress` | 同键请求仍在处理，稍后重试（客户端已自动重试） |
@@ -384,37 +384,37 @@ zip 内结构即第 4.1 节的目录；大小上限 `WXPUSH_MAX_BUNDLE_BYTES`（
 
 ---
 
-## 6. 配置项（`/opt/wxpush/.env`）
+## 6. 配置项（`/opt/pub-tools/.env`）
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `WX_APPID` | 必填 | 公众号 AppID |
 | `WX_APPSECRET` | 必填 | 公众号 AppSecret |
-| `WXPUSH_SHARED_SECRET` | 必填，≥ 32 字符 | 客户端/服务端共享的 HMAC 密钥 |
-| `WXPUSH_HOST` | `127.0.0.1` | 监听地址；Nginx 反代时保持默认 |
-| `WXPUSH_PORT` | `8787` | 监听端口 |
-| `WXPUSH_MAX_SKEW_SECONDS` | `300` | 签名时间窗 |
-| `WXPUSH_MAX_BUNDLE_BYTES` | `20971520`（20MB） | zip 解压前大小上限 |
-| `WXPUSH_MAX_BODY_BYTES` | `29360128`（28MB） | HTTP 请求体上限；必须大于 bundle × 4/3 + 64KB，启动时会校验 |
-| `WXPUSH_MAX_CONCURRENT_PUSHES` | `4` | 每个 worker 内并发处理的推送数，保护微信配额 |
-| `WXPUSH_DB_PATH` | `data/wxpush.sqlite3`（服务单元内覆盖为 `/var/lib/wxpush/wxpush.sqlite3`） | 共享 SQLite 文件，**同机所有 worker/实例必须指向同一个文件** |
-| `WXPUSH_WORKERS` | `1` | uvicorn worker 数，多实例安全的扩容方式（建议 2 起步） |
-| `WXPUSH_IDEMPOTENCY_WAIT_SECONDS` | `60` | 同键重复请求等待首个请求完成的最长时间 |
-| `WXPUSH_PROCESSING_LOCK_TTL` | `300` | 处理中声明的崩溃回收时间；进程被杀后最多等这么久才允许同键重试 |
-| `WXPUSH_COVER_WAIT_SECONDS` | `15` | 等其他实例上传同一封面时的等待上限，超时则自行上传 |
-| `WXPUSH_ALLOWED_IPS` | 空 | 来源 IP 白名单；**经 Nginx 反代时必须留空**（后端看到的都是 127.0.0.1），来源限制放到 Nginx 层 |
-| `WXPUSH_TLS_CERT` / `WXPUSH_TLS_KEY` | 空 | 让服务自己终止 TLS 时同时设置，并把 `WXPUSH_HOST` 改为 `0.0.0.0`；此时可开启 `WXPUSH_ALLOWED_IPS` |
+| `PUB_TOOLS_SHARED_SECRET` | 必填，≥ 32 字符 | 客户端/服务端共享的 HMAC 密钥 |
+| `PUB_TOOLS_HOST` | `127.0.0.1` | 监听地址；Nginx 反代时保持默认 |
+| `PUB_TOOLS_PORT` | `8787` | 监听端口 |
+| `PUB_TOOLS_MAX_SKEW_SECONDS` | `300` | 签名时间窗 |
+| `PUB_TOOLS_MAX_BUNDLE_BYTES` | `20971520`（20MB） | zip 解压前大小上限 |
+| `PUB_TOOLS_MAX_BODY_BYTES` | `29360128`（28MB） | HTTP 请求体上限；必须大于 bundle × 4/3 + 64KB，启动时会校验 |
+| `PUB_TOOLS_MAX_CONCURRENT_PUSHES` | `4` | 每个 worker 内并发处理的推送数，保护微信配额 |
+| `PUB_TOOLS_DB_PATH` | `data/pub-tools.sqlite3`（服务单元内覆盖为 `/var/lib/pub-tools/pub-tools.sqlite3`） | 共享 SQLite 文件，**同机所有 worker/实例必须指向同一个文件** |
+| `PUB_TOOLS_WORKERS` | `1` | uvicorn worker 数，多实例安全的扩容方式（建议 2 起步） |
+| `PUB_TOOLS_IDEMPOTENCY_WAIT_SECONDS` | `60` | 同键重复请求等待首个请求完成的最长时间 |
+| `PUB_TOOLS_PROCESSING_LOCK_TTL` | `300` | 处理中声明的崩溃回收时间；进程被杀后最多等这么久才允许同键重试 |
+| `PUB_TOOLS_COVER_WAIT_SECONDS` | `15` | 等其他实例上传同一封面时的等待上限，超时则自行上传 |
+| `PUB_TOOLS_ALLOWED_IPS` | 空 | 来源 IP 白名单；**经 Nginx 反代时必须留空**（后端看到的都是 127.0.0.1），来源限制放到 Nginx 层 |
+| `PUB_TOOLS_TLS_CERT` / `PUB_TOOLS_TLS_KEY` | 空 | 让服务自己终止 TLS 时同时设置，并把 `PUB_TOOLS_HOST` 改为 `0.0.0.0`；此时可开启 `PUB_TOOLS_ALLOWED_IPS` |
 
-改完配置后：`sudo systemctl restart wxpush`。
+改完配置后：`sudo systemctl restart pub-tools`。
 
 ---
 
 ## 7. 多实例与扩容
 
 - 状态（nonce、幂等声明与结果、access_token、封面 media_id 缓存）都在同一个 SQLite 文件里，WAL 模式 + `BEGIN IMMEDIATE` 做跨进程原子声明。
-- 同机扩容：在 `/opt/wxpush/.env` 里加 `WXPUSH_WORKERS=2`（或 4），重启即可；所有 worker 自动共享 nonce 去重、幂等结果、token 与封面缓存，同一个幂等键并发到达只会建 1 篇草稿。
+- 同机扩容：在 `/opt/pub-tools/.env` 里加 `PUB_TOOLS_WORKERS=2`（或 4），重启即可；所有 worker 自动共享 nonce 去重、幂等结果、token 与封面缓存，同一个幂等键并发到达只会建 1 篇草稿。
 - 多机部署**不适用**：SQLite 在网络文件系统上锁不可靠。要多机需先把 `server/store.py` 换成 Postgres / Redis 实现（接口已隔离，其余代码不用动）。
-- 单机建议上限 4 个 worker（受微信 API 配额和 `WXPUSH_MAX_CONCURRENT_PUSHES` 制约，不是 CPU 瓶颈）。
+- 单机建议上限 4 个 worker（受微信 API 配额和 `PUB_TOOLS_MAX_CONCURRENT_PUSHES` 制约，不是 CPU 瓶颈）。
 
 ---
 
@@ -422,34 +422,34 @@ zip 内结构即第 4.1 节的目录；大小上限 `WXPUSH_MAX_BUNDLE_BYTES`（
 
 ### 8.1 日志
 
-- 用 systemd 启动：`sudo journalctl -u wxpush -f`
-- 用 Supervisor 启动：`sudo supervisorctl tail -f wxpush stderr`，文件在 `/var/log/wxpush/wxpush.err.log` 与 `wxpush.out.log`
+- 用 systemd 启动：`sudo journalctl -u pub-tools -f`
+- 用 Supervisor 启动：`sudo supervisorctl tail -f pub-tools stderr`，文件在 `/var/log/pub-tools/pub-tools.err.log` 与 `pub-tools.out.log`
 
 服务本身不打印密钥、token；排障主要看 HTTP 状态码与返回的 `error.code / errcode`。Nginx 访问日志在 `/var/log/nginx/access.log`。
 
 ### 8.2 备份
 
-需要备份的只有两个东西：`/opt/wxpush/.env`（离线妥善保管）和 SQLite（丢了只是幂等记录和 token 缓存清空，不影响已发布内容）。
+需要备份的只有两个东西：`/opt/pub-tools/.env`（离线妥善保管）和 SQLite（丢了只是幂等记录和 token 缓存清空，不影响已发布内容）。
 
 ```bash
-sudo sqlite3 /var/lib/wxpush/wxpush.sqlite3 ".backup '/var/backups/wxpush-$(date +%F).sqlite3'"
+sudo sqlite3 /var/lib/pub-tools/pub-tools.sqlite3 ".backup '/var/backups/pub-tools-$(date +%F).sqlite3'"
 ```
 
 ### 8.3 已知需要人工照看的两件事
 
 1. **封面永久素材会累积**：每次新封面都会调 `material/add_material` 生成永久素材（同一封面 6 小时内按哈希复用），微信素材库有总量上限。建议定期在公众平台后台「素材管理 → 图片」清理不再使用的封面，或用 `material/del_material` 批量删除。
-2. **共享密钥轮换**：目前不支持双密钥并行，轮换时需同时改服务器 `WXPUSH_SHARED_SECRET` 并重启、更新本机环境变量，中间窗口内推送会 401。选在没有定时任务执行的时段操作。
+2. **共享密钥轮换**：目前不支持双密钥并行，轮换时需同时改服务器 `PUB_TOOLS_SHARED_SECRET` 并重启、更新本机环境变量，中间窗口内推送会 401。选在没有定时任务执行的时段操作。
 
 ### 8.4 升级代码
 
 ```bash
-cd /opt/wxpush && sudo git pull --ff-only
+cd /opt/pub-tools && sudo git pull --ff-only
 sudo .venv/bin/pip install -r requirements.txt
 # 若本次拉取改动了 deploy/ 下的单元或 Nginx 配置（配置已软链接）：
 sudo systemctl daemon-reload
 sudo nginx -t && sudo systemctl reload nginx
-sudo systemctl restart wxpush && curl -s http://127.0.0.1:8787/healthz
-# 用 Supervisor 启动时改为：sudo supervisorctl restart wxpush
+sudo systemctl restart pub-tools && curl -s http://127.0.0.1:8787/healthz
+# 用 Supervisor 启动时改为：sudo supervisorctl restart pub-tools
 ```
 
 `.env` 与 `.venv/`、`data/` 都被 `.gitignore` 忽略，`git pull` 不会覆盖服务器配置和虚拟环境。
@@ -458,7 +458,7 @@ SQLite schema 由 `store.py` 启动时 `CREATE TABLE IF NOT EXISTS` 维护；当
 
 ### 8.5 健康检查
 
-`GET /healthz` 无需认证，返回 `{"ok":true,"service":"wxpush"}`，不暴露版本或配置。可接外部探活；注意 Nginx 示例配置只把它暴露在同域名下。
+`GET /healthz` 无需认证，返回 `{"ok":true,"service":"pub-tools"}`，不暴露版本或配置。可接外部探活；注意 Nginx 示例配置只把它暴露在同域名下。
 
 ---
 
@@ -466,11 +466,11 @@ SQLite schema 由 `store.py` 启动时 `CREATE TABLE IF NOT EXISTS` 维护；当
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 启动即退出，日志 `missing required env vars` | `/opt/wxpush/.env` 缺必填项 | 检查三项必填变量与文件权限（`wxpush` 用户需可读，`root:wxpush 640`） |
-| 启动报 `WXPUSH_MAX_BODY_BYTES is too small ...` | 调小了 body 上限但没调 bundle 上限 | 保持 body ≥ bundle × 4/3 + 64KB，或同步调小 bundle |
-| 启动报 `unable to open database file` | systemd 未创建状态目录，或手工运行 `python -m server` 时目录不存在 | 用 systemd 启动（自动建 `/var/lib/wxpush`）；手工运行时先 `mkdir -p data` |
-| 推送 401 `bad_signature` | 两端密钥不一致；中间有代理改写了 path/method | 核对 `WXPUSH_SHARED_SECRET`；确认经 Nginx 转发后 `request.url.path` 仍为 `/v1/push` |
-| 推送 401 `stale_timestamp` | 本机或服务器时间偏差 > 300 秒 | 两端都开 NTP；临时可调大 `WXPUSH_MAX_SKEW_SECONDS` |
+| 启动即退出，日志 `missing required env vars` | `/opt/pub-tools/.env` 缺必填项 | 检查三项必填变量与文件权限（`pub-tools` 用户需可读，`root:pub-tools 640`） |
+| 启动报 `PUB_TOOLS_MAX_BODY_BYTES is too small ...` | 调小了 body 上限但没调 bundle 上限 | 保持 body ≥ bundle × 4/3 + 64KB，或同步调小 bundle |
+| 启动报 `unable to open database file` | systemd 未创建状态目录，或手工运行 `python -m server` 时目录不存在 | 用 systemd 启动（自动建 `/var/lib/pub-tools`）；手工运行时先 `mkdir -p data` |
+| 推送 401 `bad_signature` | 两端密钥不一致；中间有代理改写了 path/method | 核对 `PUB_TOOLS_SHARED_SECRET`；确认经 Nginx 转发后 `request.url.path` 仍为 `/v1/push` |
+| 推送 401 `stale_timestamp` | 本机或服务器时间偏差 > 300 秒 | 两端都开 NTP；临时可调大 `PUB_TOOLS_MAX_SKEW_SECONDS` |
 | 推送 401 `replay` | 重放了旧请求；自研客户端复用了 nonce | 每次请求重新生成 nonce 与时间戳 |
 | 推送 502 `40164` | 服务器公网 IP 不在公众号白名单 | 加到白名单，或确认服务器出口 IP（多网卡/NAT 以实际出口为准） |
 | 推送 502 `40125` / `40013` | AppSecret / AppID 错误 | 重新核对，必要时在公众平台重置 AppSecret |
@@ -482,20 +482,20 @@ SQLite schema 由 `store.py` 启动时 `CREATE TABLE IF NOT EXISTS` 维护；当
 | Nginx 返回 503 | 触发限流 `limit_req` | 正常保护行为；批量补发时降低频率或调大 `rate` |
 | 推送成功但公众号里图片裂开 | 图片未走 `uploadimg`，或正文是外链图 | 本服务会拒绝外链图；若仍出现，检查是否用了 `--bundle-out` 后手工改包 |
 | 重复建了草稿 | 两次请求 body 不同，导致默认幂等键不同 | 确认文章未在两次之间被修改；若有意重发，显式传新的 `--idempotency-key` |
-| 卡在 `409 idempotency_in_progress` | 上一个同键请求仍在处理，或进程崩溃后锁未过期 | 等 `WXPUSH_PROCESSING_LOCK_TTL`（默认 300 秒）后自动可重试；或查日志确认前一个请求状态 |
+| 卡在 `409 idempotency_in_progress` | 上一个同键请求仍在处理，或进程崩溃后锁未过期 | 等 `PUB_TOOLS_PROCESSING_LOCK_TTL`（默认 300 秒）后自动可重试；或查日志确认前一个请求状态 |
 | 多 worker 下偶发 `database is locked` | 写竞争超出 5 秒 busy timeout | 已自动重试；持续出现说明磁盘过慢，减少 worker 数或换 SSD |
 
 ---
 
 ## 10. 上线前检查清单
 
-- [ ] `/opt/wxpush/.env` 权限 `640 root:wxpush`，`WXPUSH_SHARED_SECRET` ≥ 32 位随机串，未提交到版本库
+- [ ] `/opt/pub-tools/.env` 权限 `640 root:pub-tools`，`PUB_TOOLS_SHARED_SECRET` ≥ 32 位随机串，未提交到版本库
 - [ ] 公众号后台 IP 白名单只含服务器公网 IP
 - [ ] `/healthz` 返回 200，未签名 POST 返回 401
 - [ ] 本机推送一篇测试文章成功，草稿箱可见、正文图片正常显示
 - [ ] Nginx 已启用 TLS（HTTP 80 自动 301 到 HTTPS），客户端使用 `https://` 地址
-- [ ] `WXPUSH_ALLOWED_IPS` 留空（走 Nginx）；如需来源限制，已写在 Nginx 的 `allow/deny`
+- [ ] `PUB_TOOLS_ALLOWED_IPS` 留空（走 Nginx）；如需来源限制，已写在 Nginx 的 `allow/deny`
 - [ ] 服务器与本机均已开启 NTP 对时
 - [ ] 公众号类型确认：个人订阅号 / 未认证账号只使用 `--mode draft`
 - [ ] 已了解封面永久素材需定期清理
-- [ ] `WXPUSH_WORKERS` 已按需设置（默认 1；扩容从 2 开始）
+- [ ] `PUB_TOOLS_WORKERS` 已按需设置（默认 1；扩容从 2 开始）

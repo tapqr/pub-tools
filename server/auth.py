@@ -59,9 +59,9 @@ def verify_request(
     now: float | None = None,
 ) -> None:
     """Raise AuthError unless the request carries a fresh, correctly signed, unseen nonce."""
-    timestamp = headers.get("x-wxpush-timestamp", "")
-    nonce = headers.get("x-wxpush-nonce", "")
-    signature = headers.get("x-wxpush-signature", "")
+    timestamp = headers.get("x-pub-tools-timestamp", "")
+    nonce = headers.get("x-pub-tools-nonce", "")
+    signature = headers.get("x-pub-tools-signature", "")
     idempotency_key = headers.get("x-idempotency-key", "").strip()
     if not timestamp or not nonce or not signature:
         raise AuthError("missing authentication headers")

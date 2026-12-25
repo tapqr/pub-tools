@@ -118,9 +118,9 @@ def signed_headers(body: bytes, *, secret: str = SECRET, ts: int | None = None,
     nonce = nonce or hashlib.sha256(body).hexdigest()[:24]
     headers = {
         "Content-Type": "application/json",
-        "X-WxPush-Timestamp": timestamp,
-        "X-WxPush-Nonce": nonce,
-        "X-WxPush-Signature": sign(secret, "POST", "/v1/push", timestamp, nonce, body, idem),
+        "X-Pub-Tools-Timestamp": timestamp,
+        "X-Pub-Tools-Nonce": nonce,
+        "X-Pub-Tools-Signature": sign(secret, "POST", "/v1/push", timestamp, nonce, body, idem),
     }
     if idem:
         headers["X-Idempotency-Key"] = idem
@@ -149,7 +149,7 @@ def test_healthz(env: Tuple[TestClient, FakeWeChat]) -> None:
     client, _ = env
     resp = client.get("/healthz")
     assert resp.status_code == 200
-    assert resp.json() == {"ok": True, "service": "wxpush"}
+    assert resp.json() == {"ok": True, "service": "pub-tools"}
 
 
 def test_draft_flow_rewrites_images_and_uses_cover(env: Tuple[TestClient, FakeWeChat]) -> None:
@@ -303,7 +303,7 @@ def test_expired_caches_are_pruned() -> None:
     fake = FakeWeChat()
     app = create_app(make_cfg(), wechat=fake)
     client = TestClient(app)
-    store: Store = app.state.wxpush["store"]
+    store: Store = app.state.pub_tools["store"]
 
     body = push_body(default_bundle())
     assert client.post("/v1/push", content=body, headers=signed_headers(body, idem="k1", nonce="nonce-prune-0001")).status_code == 200
@@ -472,8 +472,8 @@ def test_verify_request_does_not_consume_nonce_on_bad_signature() -> None:
     store = NonceStore()
     body = b"{}"
     with pytest.raises(Exception):
-        verify_request(SECRET, {"x-wxpush-timestamp": str(int(time.time())), "x-wxpush-nonce": "nonce-xyz-123",
-                                "x-wxpush-signature": "deadbeef"}, body, 300, store)
+        verify_request(SECRET, {"x-pub-tools-timestamp": str(int(time.time())), "x-pub-tools-nonce": "nonce-xyz-123",
+                                "x-pub-tools-signature": "deadbeef"}, body, 300, store)
     assert store._seen == {}
 
 
@@ -485,10 +485,10 @@ def test_default_size_budget_fits_base64() -> None:
 def test_config_rejects_inconsistent_size_caps(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("WX_APPID", "wxapp")
     monkeypatch.setenv("WX_APPSECRET", "secret")
-    monkeypatch.setenv("WXPUSH_SHARED_SECRET", SECRET)
-    monkeypatch.setenv("WXPUSH_DB_PATH", str(tmp_path / "x.sqlite3"))
-    monkeypatch.setenv("WXPUSH_MAX_BUNDLE_BYTES", str(20 * 1024 * 1024))
-    monkeypatch.setenv("WXPUSH_MAX_BODY_BYTES", str(25 * 1024 * 1024))
+    monkeypatch.setenv("PUB_TOOLS_SHARED_SECRET", SECRET)
+    monkeypatch.setenv("PUB_TOOLS_DB_PATH", str(tmp_path / "x.sqlite3"))
+    monkeypatch.setenv("PUB_TOOLS_MAX_BUNDLE_BYTES", str(20 * 1024 * 1024))
+    monkeypatch.setenv("PUB_TOOLS_MAX_BODY_BYTES", str(25 * 1024 * 1024))
     with pytest.raises(RuntimeError, match="base64"):
         Config.from_env()
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack a local article directory into a bundle and push it to the wxpush service.
+"""Pack a local article directory into a bundle and push it to the pub-tools service.
 
 Standard library only. The shared secret never leaves this machine except as an
 HMAC signature.
@@ -11,8 +11,8 @@ Article directory layout:
   cover.jpg       cover image referenced via meta.json "cover"
 
 Environment variables:
-  WXPUSH_SERVER          service base URL, e.g. https://push.example.com
-  WXPUSH_SHARED_SECRET   same HMAC key configured on the server
+  PUB_TOOLS_SERVER          service base URL, e.g. https://push.example.com
+  PUB_TOOLS_SHARED_SECRET   same HMAC key configured on the server
 """
 from __future__ import annotations
 
@@ -72,10 +72,10 @@ def build_signed_request(server: str, secret: str, body: bytes, idempotency_key:
     signature = hmac.new(secret.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
     headers = {
         "Content-Type": "application/json; charset=utf-8",
-        "X-WxPush-Timestamp": timestamp,
-        "X-WxPush-Nonce": nonce,
-        "X-WxPush-Signature": signature,
-        "User-Agent": "wxpush-client/1.1",
+        "X-Pub-Tools-Timestamp": timestamp,
+        "X-Pub-Tools-Nonce": nonce,
+        "X-Pub-Tools-Signature": signature,
+        "User-Agent": "pub-tools-client/1.1",
     }
     if idempotency_key:
         headers["X-Idempotency-Key"] = idempotency_key
@@ -94,10 +94,10 @@ def send(request: urllib.request.Request, timeout: float) -> tuple[int, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Push a local article bundle to the wxpush service")
+    parser = argparse.ArgumentParser(description="Push a local article bundle to the pub-tools service")
     parser.add_argument("--dir", required=True, help="article directory containing meta.json")
-    parser.add_argument("--server", default=os.environ.get("WXPUSH_SERVER", ""), help="service base URL")
-    parser.add_argument("--secret", default=os.environ.get("WXPUSH_SHARED_SECRET", ""), help="shared HMAC secret")
+    parser.add_argument("--server", default=os.environ.get("PUB_TOOLS_SERVER", ""), help="service base URL")
+    parser.add_argument("--secret", default=os.environ.get("PUB_TOOLS_SHARED_SECRET", ""), help="shared HMAC secret")
     parser.add_argument("--mode", choices=("draft", "publish"), default="draft", help="draft: write to draft box; publish: submit for publishing")
     parser.add_argument("--idempotency-key", default="", help="defaults to a hash of the bundle so retries never duplicate drafts")
     parser.add_argument("--timeout", type=float, default=120.0, help="HTTP timeout in seconds")
@@ -105,9 +105,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if not args.server:
-        parser.error("--server or WXPUSH_SERVER is required")
+        parser.error("--server or PUB_TOOLS_SERVER is required")
     if not args.secret or len(args.secret) < 32:
-        parser.error("--secret or WXPUSH_SHARED_SECRET is required (at least 32 characters)")
+        parser.error("--secret or PUB_TOOLS_SHARED_SECRET is required (at least 32 characters)")
     if not args.server.lower().startswith(("https://", "http://127.0.0.1", "http://localhost")):
         parser.error("use https:// for the server URL (plain http is only allowed for local testing)")
 

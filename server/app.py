@@ -115,7 +115,7 @@ def create_app(config: Config | None = None, wechat: Any | None = None,
                 await close()
             shared.close()
 
-    app = FastAPI(title="wxpush", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="pub-tools", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.exception_handler(Exception)
     async def _unhandled(_: Request, exc: Exception) -> JSONResponse:
@@ -123,7 +123,7 @@ def create_app(config: Config | None = None, wechat: Any | None = None,
 
     @app.get("/healthz")
     async def healthz() -> Dict[str, Any]:
-        return {"ok": True, "service": "wxpush"}
+        return {"ok": True, "service": "pub-tools"}
 
     @app.post("/v1/push")
     async def push(request: Request) -> JSONResponse:
@@ -277,5 +277,5 @@ def create_app(config: Config | None = None, wechat: Any | None = None,
             if claimed and not finished:
                 await asyncio.to_thread(shared.idem_release, idem_key)
 
-    app.state.wxpush = state
+    app.state.pub_tools = state
     return app

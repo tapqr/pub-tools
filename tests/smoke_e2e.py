@@ -67,7 +67,7 @@ def main() -> int:
     assert server.started, "server did not start"
 
     article_dir = ROOT / "example" / "article"
-    env = dict(os.environ, WXPUSH_SERVER=f"http://127.0.0.1:{port}", WXPUSH_SHARED_SECRET=SECRET)
+    env = dict(os.environ, PUB_TOOLS_SERVER=f"http://127.0.0.1:{port}", PUB_TOOLS_SHARED_SECRET=SECRET)
     proc = subprocess.run(
         [sys.executable, str(ROOT / "client" / "push.py"), "--dir", str(article_dir), "--idempotency-key", "smoke-1"],
         env=env, capture_output=True, text=True, timeout=60,

@@ -1,8 +1,8 @@
-"""Run the wxpush service: python -m server
+"""Run the pub-tools service: python -m server
 
 State (replay nonces, idempotency claims/results, access_token, cover cache)
 lives in a shared SQLite database, so several workers or several instances on
-the same host can run concurrently. Set WXPUSH_WORKERS to scale up.
+the same host can run concurrently. Set PUB_TOOLS_WORKERS to scale up.
 
 For instances on different hosts, SQLite on a network filesystem is not a safe
 locking substrate; move server/store.py to Postgres/Redis first.

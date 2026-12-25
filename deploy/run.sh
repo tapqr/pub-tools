@@ -1,13 +1,13 @@
 #!/bin/sh
-# Launch wxpush under a process supervisor (Supervisor / supervisord).
+# Launch pub-tools under a process supervisor (Supervisor / supervisord).
 # Loads $APP_DIR/.env (gitignored) so secrets stay out of the supervisor config file.
 set -eu
 
-APP_DIR="${WXPUSH_APP_DIR:-/opt/wxpush}"
-ENV_FILE="${WXPUSH_ENV_FILE:-$APP_DIR/.env}"
+APP_DIR="${PUB_TOOLS_APP_DIR:-/opt/pub-tools}"
+ENV_FILE="${PUB_TOOLS_ENV_FILE:-$APP_DIR/.env}"
 
 if [ ! -r "$ENV_FILE" ]; then
-    echo "wxpush: cannot read env file: $ENV_FILE" >&2
+    echo "pub-tools: cannot read env file: $ENV_FILE" >&2
     exit 78
 fi
 
