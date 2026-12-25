@@ -1,8 +1,8 @@
 # /etc/systemd/system/pub-tools.service
 # 安装（软链接，git pull 后配置自动跟随仓库更新）：
-#   sudo ln -sf /apt/servers/deploy/pub-tools.service /etc/systemd/system/pub-tools.service
+#   sudo ln -sf /apt/servers/pub-tools/deploy/pub-tools.service /etc/systemd/system/pub-tools.service
 #   sudo systemctl daemon-reload && sudo systemctl enable --now pub-tools
-# 密钥放在 /apt/servers/.env（已在 .gitignore 中忽略，root:pub-tools chmod 640），不在本单元文件里。
+# 密钥放在 /apt/servers/pub-tools/.env（已在 .gitignore 中忽略，root:pub-tools chmod 640），不在本单元文件里。
 [Unit]
 Description=pub-tools - WeChat Official Account push relay
 After=network-online.target
@@ -12,17 +12,17 @@ Wants=network-online.target
 Type=simple
 User=pub-tools
 Group=pub-tools
-WorkingDirectory=/apt/servers
-EnvironmentFile=/apt/servers/.env
+WorkingDirectory=/apt/servers/pub-tools
+EnvironmentFile=/apt/servers/pub-tools/.env
 # Shared SQLite state lives in /var/lib/pub-tools (created and owned by systemd).
-# PUB_TOOLS_DB_PATH is configured in /apt/servers/.env (template defaults to
+# PUB_TOOLS_DB_PATH is configured in /apt/servers/pub-tools/.env (template defaults to
 # /var/lib/pub-tools/pub-tools.sqlite3). ReadWritePaths limits writes to /var/lib/pub-tools;
 # if you point the DB elsewhere, add that directory here too.
 StateDirectory=pub-tools
 ReadWritePaths=/var/lib/pub-tools
 # Multiple workers are safe: nonces/idempotency/token/cover cache are shared via SQLite.
 # Override PUB_TOOLS_WORKERS in the env file to scale (start with 2).
-ExecStart=/apt/servers/.venv/bin/python -m server
+ExecStart=/apt/servers/pub-tools/.venv/bin/python -m server
 Restart=on-failure
 RestartSec=3
 

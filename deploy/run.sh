@@ -3,7 +3,7 @@
 # Loads $APP_DIR/.env (gitignored) so secrets stay out of the supervisor config file.
 set -eu
 
-APP_DIR="${PUB_TOOLS_APP_DIR:-/apt/servers}"
+APP_DIR="${PUB_TOOLS_APP_DIR:-/apt/servers/pub-tools}"
 ENV_FILE="${PUB_TOOLS_ENV_FILE:-$APP_DIR/.env}"
 
 if [ ! -r "$ENV_FILE" ]; then
