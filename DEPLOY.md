@@ -160,10 +160,10 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo mkdir -p /var/lib/pub-tools /apt/logs/pubtools
 sudo chown pub-tools:pub-tools /var/lib/pub-tools /apt/logs/pubtools
 sudo chmod 750 /var/lib/pub-tools /apt/logs/pubtools
-sudo chmod 750 /apt/servers/deploy/run.sh     # 启动脚本需可执行
 ```
 
 > `/var/lib/pub-tools` 必须对 `pub-tools` 用户可写，否则启动时报 `unable to open database file`。
+> `deploy/run.sh` 的可执行位已由 git 跟踪（100755），`git clone` / `git pull` 后无需再手动 `chmod`。
 
 **第二步：放置启动脚本与 Supervisor 配置**
 
