@@ -41,13 +41,13 @@ AppSecret 只保存在服务器上，本机只需要一个与服务器共享的 
 
 ## 3. 服务器部署
 
-以下命令假设代码放在 `/opt/pub-tools`，服务以系统用户 `pub-tools` 运行。
+以下命令假设代码放在 `/apt/servers`，服务以系统用户 `pub-tools` 运行。
 
 ### 3.1 创建用户并用 git 拉取代码
 
 ```bash
 sudo useradd -r -s /usr/sbin/nologin pub-tools
-sudo git clone <你的仓库地址> /opt/pub-tools
+sudo git clone <你的仓库地址> /apt/servers
 ```
 
 > 用 git 管理代码后，升级只需 `sudo git pull`（见 8.4），不用再手工拷贝文件。
@@ -56,7 +56,7 @@ sudo git clone <你的仓库地址> /opt/pub-tools
 ### 3.2 安装依赖（独立虚拟环境）
 
 ```bash
-cd /opt/pub-tools
+cd /apt/servers
 sudo python3 -m venv .venv
 sudo .venv/bin/pip install --upgrade pip
 sudo .venv/bin/pip install -r requirements.txt
@@ -69,7 +69,7 @@ sudo .venv/bin/pip install -r requirements.txt
 配置直接放在项目根目录的 `.env`（已在 `.gitignore` 中忽略，**不会**被 `git pull` 覆盖）：
 
 ```bash
-cd /opt/pub-tools
+cd /apt/servers
 sudo cp .env.example .env
 sudo nano .env
 ```
@@ -91,8 +91,8 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 其余保持默认即可（默认值见第 6 节）。设置权限：
 
 ```bash
-sudo chown root:pub-tools /opt/pub-tools/.env
-sudo chmod 640 /opt/pub-tools/.env
+sudo chown root:pub-tools /apt/servers/.env
+sudo chmod 640 /apt/servers/.env
 ```
 
 > `.env` 里含真实密钥，已被 `.gitignore` 忽略，不要 `git add -f` 提交，也不要放在 `article` 目录里。
@@ -102,7 +102,7 @@ sudo chmod 640 /opt/pub-tools/.env
 不要复制单元文件，直接软链接到仓库里的版本，后续 `git pull` 更新配置后只需 `daemon-reload`：
 
 ```bash
-sudo ln -sf /opt/pub-tools/deploy/pub-tools.service /etc/systemd/system/pub-tools.service
+sudo ln -sf /apt/servers/deploy/pub-tools.service /etc/systemd/system/pub-tools.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now pub-tools
 sudo systemctl status pub-tools --no-pager
@@ -110,7 +110,7 @@ sudo systemctl status pub-tools --no-pager
 
 单元文件做了三件事：
 
-- `EnvironmentFile=/opt/pub-tools/.env` 注入密钥；
+- `EnvironmentFile=/apt/servers/.env` 注入密钥；
 - `StateDirectory=pub-tools` 由 systemd 创建 `/var/lib/pub-tools` 并归属 `pub-tools`，SQLite 默认放在这里（`PUB_TOOLS_DB_PATH=/var/lib/pub-tools/pub-tools.sqlite3`）；
 - `ProtectSystem=strict` + `ReadWritePaths=/var/lib/pub-tools`，进程只能写这一个目录。
 
@@ -125,7 +125,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST http://127.0.0.1:8787/v1/push \
 ### 3.5 配置 Nginx 与 TLS
 
 ```bash
-sudo ln -sf /opt/pub-tools/deploy/nginx-pub-tools.conf /etc/nginx/conf.d/pub-tools.conf
+sudo ln -sf /apt/servers/deploy/nginx-pub-tools.conf /etc/nginx/conf.d/pub-tools.conf
 # 把仓库里 deploy/nginx-pub-tools.conf 的 server_name 和证书路径改成你的域名；证书可用 certbot 申请：
 sudo certbot certonly --nginx -d push.example.com
 sudo nginx -t && sudo systemctl reload nginx
@@ -160,19 +160,19 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo mkdir -p /var/lib/pub-tools /var/log/pub-tools
 sudo chown pub-tools:pub-tools /var/lib/pub-tools /var/log/pub-tools
 sudo chmod 750 /var/lib/pub-tools /var/log/pub-tools
-sudo chmod 750 /opt/pub-tools/deploy/run.sh     # 启动脚本需可执行
+sudo chmod 750 /apt/servers/deploy/run.sh     # 启动脚本需可执行
 ```
 
 > `/var/lib/pub-tools` 必须对 `pub-tools` 用户可写，否则启动时报 `unable to open database file`。
 
 **第二步：放置启动脚本与 Supervisor 配置**
 
-`deploy/run.sh` 负责加载 `/opt/pub-tools/.env` 再 `exec` 服务进程，因此密钥不会写进 Supervisor 配置文件。配置里的 `environment=` 只传 `PUB_TOOLS_ENV_FILE` 等非敏感变量。
+`deploy/run.sh` 负责加载 `/apt/servers/.env` 再 `exec` 服务进程，因此密钥不会写进 Supervisor 配置文件。配置里的 `environment=` 只传 `PUB_TOOLS_ENV_FILE` 等非敏感变量。
 
 ```bash
 # 配置文件位置：Debian/Ubuntu 为 /etc/supervisor/conf.d/pub-tools.conf
 #               RHEL/CentOS 为 /etc/supervisord.d/pub-tools.ini
-sudo ln -sf /opt/pub-tools/deploy/supervisor-pub-tools.conf /etc/supervisor/conf.d/pub-tools.conf
+sudo ln -sf /apt/servers/deploy/supervisor-pub-tools.conf /etc/supervisor/conf.d/pub-tools.conf
 ```
 
 **第三步：加载并启动**
@@ -197,7 +197,7 @@ sudo systemctl enable --now supervisord
 **日常操作**
 
 ```bash
-sudo supervisorctl restart pub-tools          # 改完 /opt/pub-tools/.env 后重启
+sudo supervisorctl restart pub-tools          # 改完 /apt/servers/.env 后重启
 sudo supervisorctl tail -f pub-tools stderr   # 看错误日志
 sudo supervisorctl tail -f pub-tools          # 看标准输出日志
 sudo supervisorctl stop pub-tools             # 停止
@@ -208,7 +208,7 @@ sudo supervisorctl stop pub-tools             # 停止
 | 事项 | 说明 |
 |---|---|
 | 不要同时启用 systemd 单元 | 两者都会监听 8787，同时启用会启动失败。用了 Supervisor 就不要再 `systemctl enable pub-tools` |
-| 扩容不要用 `numprocs` | 多个 program 进程会争抢同一端口而失败。改 `PUB_TOOLS_WORKERS`（写在 `/opt/pub-tools/.env` 里）让 uvicorn 自己开 worker |
+| 扩容不要用 `numprocs` | 多个 program 进程会争抢同一端口而失败。改 `PUB_TOOLS_WORKERS`（写在 `/apt/servers/.env` 里）让 uvicorn 自己开 worker |
 | 日志位置 | 默认写到 `/var/log/pub-tools/pub-tools.out.log` 与 `pub-tools.err.log`，由 Supervisor 按 20MB × 5 轮转；不再用 `journalctl -u pub-tools` |
 | `.env` 需是 shell 可加载格式 | 每行 `KEY=value`，不要写 `export`，值里不要有未加引号的空格或 `$`；用 `secrets.token_urlsafe` 生成的密钥是安全的 |
 | `stopasgroup=true` / `killasgroup=true` | 已在配置里，停止时会把 uvicorn 的 worker 子进程一起收掉，避免端口残留 |
@@ -269,7 +269,7 @@ Linux / macOS：
 
 ```bash
 export PUB_TOOLS_SERVER="https://push.example.com"
-export PUB_TOOLS_SHARED_SECRET="与服务器 /opt/pub-tools/.env 中相同的值"
+export PUB_TOOLS_SHARED_SECRET="与服务器 /apt/servers/.env 中相同的值"
 python3 client/push.py --dir ./my-article                    # 默认 --mode draft
 ```
 
@@ -384,7 +384,7 @@ zip 内结构即第 4.1 节的目录；大小上限 `PUB_TOOLS_MAX_BUNDLE_BYTES`
 
 ---
 
-## 6. 配置项（`/opt/pub-tools/.env`）
+## 6. 配置项（`/apt/servers/.env`）
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
@@ -412,7 +412,7 @@ zip 内结构即第 4.1 节的目录；大小上限 `PUB_TOOLS_MAX_BUNDLE_BYTES`
 ## 7. 多实例与扩容
 
 - 状态（nonce、幂等声明与结果、access_token、封面 media_id 缓存）都在同一个 SQLite 文件里，WAL 模式 + `BEGIN IMMEDIATE` 做跨进程原子声明。
-- 同机扩容：在 `/opt/pub-tools/.env` 里加 `PUB_TOOLS_WORKERS=2`（或 4），重启即可；所有 worker 自动共享 nonce 去重、幂等结果、token 与封面缓存，同一个幂等键并发到达只会建 1 篇草稿。
+- 同机扩容：在 `/apt/servers/.env` 里加 `PUB_TOOLS_WORKERS=2`（或 4），重启即可；所有 worker 自动共享 nonce 去重、幂等结果、token 与封面缓存，同一个幂等键并发到达只会建 1 篇草稿。
 - 多机部署**不适用**：SQLite 在网络文件系统上锁不可靠。要多机需先把 `server/store.py` 换成 Postgres / Redis 实现（接口已隔离，其余代码不用动）。
 - 单机建议上限 4 个 worker（受微信 API 配额和 `PUB_TOOLS_MAX_CONCURRENT_PUSHES` 制约，不是 CPU 瓶颈）。
 
@@ -429,7 +429,7 @@ zip 内结构即第 4.1 节的目录；大小上限 `PUB_TOOLS_MAX_BUNDLE_BYTES`
 
 ### 8.2 备份
 
-需要备份的只有两个东西：`/opt/pub-tools/.env`（离线妥善保管）和 SQLite（丢了只是幂等记录和 token 缓存清空，不影响已发布内容）。
+需要备份的只有两个东西：`/apt/servers/.env`（离线妥善保管）和 SQLite（丢了只是幂等记录和 token 缓存清空，不影响已发布内容）。
 
 ```bash
 sudo sqlite3 /var/lib/pub-tools/pub-tools.sqlite3 ".backup '/var/backups/pub-tools-$(date +%F).sqlite3'"
@@ -443,7 +443,7 @@ sudo sqlite3 /var/lib/pub-tools/pub-tools.sqlite3 ".backup '/var/backups/pub-too
 ### 8.4 升级代码
 
 ```bash
-cd /opt/pub-tools && sudo git pull --ff-only
+cd /apt/servers && sudo git pull --ff-only
 sudo .venv/bin/pip install -r requirements.txt
 # 若本次拉取改动了 deploy/ 下的单元或 Nginx 配置（配置已软链接）：
 sudo systemctl daemon-reload
@@ -466,7 +466,7 @@ SQLite schema 由 `store.py` 启动时 `CREATE TABLE IF NOT EXISTS` 维护；当
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 启动即退出，日志 `missing required env vars` | `/opt/pub-tools/.env` 缺必填项 | 检查三项必填变量与文件权限（`pub-tools` 用户需可读，`root:pub-tools 640`） |
+| 启动即退出，日志 `missing required env vars` | `/apt/servers/.env` 缺必填项 | 检查三项必填变量与文件权限（`pub-tools` 用户需可读，`root:pub-tools 640`） |
 | 启动报 `PUB_TOOLS_MAX_BODY_BYTES is too small ...` | 调小了 body 上限但没调 bundle 上限 | 保持 body ≥ bundle × 4/3 + 64KB，或同步调小 bundle |
 | 启动报 `unable to open database file` | systemd 未创建状态目录，或手工运行 `python -m server` 时目录不存在 | 用 systemd 启动（自动建 `/var/lib/pub-tools`）；手工运行时先 `mkdir -p data` |
 | 推送 401 `bad_signature` | 两端密钥不一致；中间有代理改写了 path/method | 核对 `PUB_TOOLS_SHARED_SECRET`；确认经 Nginx 转发后 `request.url.path` 仍为 `/v1/push` |
@@ -489,7 +489,7 @@ SQLite schema 由 `store.py` 启动时 `CREATE TABLE IF NOT EXISTS` 维护；当
 
 ## 10. 上线前检查清单
 
-- [ ] `/opt/pub-tools/.env` 权限 `640 root:pub-tools`，`PUB_TOOLS_SHARED_SECRET` ≥ 32 位随机串，未提交到版本库
+- [ ] `/apt/servers/.env` 权限 `640 root:pub-tools`，`PUB_TOOLS_SHARED_SECRET` ≥ 32 位随机串，未提交到版本库
 - [ ] 公众号后台 IP 白名单只含服务器公网 IP
 - [ ] `/healthz` 返回 200，未签名 POST 返回 401
 - [ ] 本机推送一篇测试文章成功，草稿箱可见、正文图片正常显示
