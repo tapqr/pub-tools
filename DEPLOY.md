@@ -110,9 +110,9 @@ sudo systemctl status pub-tools --no-pager
 
 单元文件做了三件事：
 
-- `EnvironmentFile=/apt/servers/.env` 注入密钥；
-- `StateDirectory=pub-tools` 由 systemd 创建 `/var/lib/pub-tools` 并归属 `pub-tools`，SQLite 默认放在这里（`PUB_TOOLS_DB_PATH=/var/lib/pub-tools/pub-tools.sqlite3`）；
-- `ProtectSystem=strict` + `ReadWritePaths=/var/lib/pub-tools`，进程只能写这一个目录。
+- `EnvironmentFile=/apt/servers/.env` 注入密钥与 `PUB_TOOLS_DB_PATH`（`.env.example` 默认 `/var/lib/pub-tools/pub-tools.sqlite3`）；
+- `StateDirectory=pub-tools` 由 systemd 创建 `/var/lib/pub-tools` 并归属 `pub-tools`；
+- `ProtectSystem=strict` + `ReadWritePaths=/var/lib/pub-tools`，进程只能写这一个目录（若把数据库改到其他路径，需同步修改 `ReadWritePaths` 并给 `pub-tools` 写权限）。
 
 本机自检：
 
@@ -397,7 +397,7 @@ zip 内结构即第 4.1 节的目录；大小上限 `PUB_TOOLS_MAX_BUNDLE_BYTES`
 | `PUB_TOOLS_MAX_BUNDLE_BYTES` | `20971520`（20MB） | zip 解压前大小上限 |
 | `PUB_TOOLS_MAX_BODY_BYTES` | `29360128`（28MB） | HTTP 请求体上限；必须大于 bundle × 4/3 + 64KB，启动时会校验 |
 | `PUB_TOOLS_MAX_CONCURRENT_PUSHES` | `4` | 每个 worker 内并发处理的推送数，保护微信配额 |
-| `PUB_TOOLS_DB_PATH` | `data/pub-tools.sqlite3`（服务单元内覆盖为 `/var/lib/pub-tools/pub-tools.sqlite3`） | 共享 SQLite 文件，**同机所有 worker/实例必须指向同一个文件** |
+| `PUB_TOOLS_DB_PATH` | `data/pub-tools.sqlite3`（`.env.example` 中设为 `/var/lib/pub-tools/pub-tools.sqlite3`） | 共享 SQLite 文件，**同机所有 worker/实例必须指向同一个文件**；systemd 部署只能写 `/var/lib/pub-tools`，改路径需同步改 `ReadWritePaths` |
 | `PUB_TOOLS_WORKERS` | `1` | uvicorn worker 数，多实例安全的扩容方式（建议 2 起步） |
 | `PUB_TOOLS_IDEMPOTENCY_WAIT_SECONDS` | `60` | 同键重复请求等待首个请求完成的最长时间 |
 | `PUB_TOOLS_PROCESSING_LOCK_TTL` | `300` | 处理中声明的崩溃回收时间；进程被杀后最多等这么久才允许同键重试 |

@@ -15,9 +15,11 @@ Group=pub-tools
 WorkingDirectory=/apt/servers
 EnvironmentFile=/apt/servers/.env
 # Shared SQLite state lives in /var/lib/pub-tools (created and owned by systemd).
+# PUB_TOOLS_DB_PATH is configured in /apt/servers/.env (template defaults to
+# /var/lib/pub-tools/pub-tools.sqlite3). ReadWritePaths limits writes to /var/lib/pub-tools;
+# if you point the DB elsewhere, add that directory here too.
 StateDirectory=pub-tools
 ReadWritePaths=/var/lib/pub-tools
-Environment=PUB_TOOLS_DB_PATH=/var/lib/pub-tools/pub-tools.sqlite3
 # Multiple workers are safe: nonces/idempotency/token/cover cache are shared via SQLite.
 # Override PUB_TOOLS_WORKERS in the env file to scale (start with 2).
 ExecStart=/apt/servers/.venv/bin/python -m server
