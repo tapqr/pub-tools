@@ -157,9 +157,9 @@ sudo nginx -t && sudo systemctl reload nginx
 **第一步：代替 systemd 的 `StateDirectory`，手动建目录并授权**
 
 ```bash
-sudo mkdir -p /var/lib/pub-tools /var/log/pub-tools
-sudo chown pub-tools:pub-tools /var/lib/pub-tools /var/log/pub-tools
-sudo chmod 750 /var/lib/pub-tools /var/log/pub-tools
+sudo mkdir -p /var/lib/pub-tools /apt/logs/pubtools
+sudo chown pub-tools:pub-tools /var/lib/pub-tools /apt/logs/pubtools
+sudo chmod 750 /var/lib/pub-tools /apt/logs/pubtools
 sudo chmod 750 /apt/servers/deploy/run.sh     # 启动脚本需可执行
 ```
 
@@ -209,7 +209,7 @@ sudo supervisorctl stop pub-tools             # 停止
 |---|---|
 | 不要同时启用 systemd 单元 | 两者都会监听 8787，同时启用会启动失败。用了 Supervisor 就不要再 `systemctl enable pub-tools` |
 | 扩容不要用 `numprocs` | 多个 program 进程会争抢同一端口而失败。改 `PUB_TOOLS_WORKERS`（写在 `/apt/servers/.env` 里）让 uvicorn 自己开 worker |
-| 日志位置 | 默认写到 `/var/log/pub-tools/pub-tools.out.log` 与 `pub-tools.err.log`，由 Supervisor 按 20MB × 5 轮转；不再用 `journalctl -u pub-tools` |
+| 日志位置 | 默认写到 `/apt/logs/pubtools/pubtools.out.log` 与 `pubtools.err.log`，由 Supervisor 按 20MB × 5 轮转；不再用 `journalctl -u pub-tools` |
 | `.env` 需是 shell 可加载格式 | 每行 `KEY=value`，不要写 `export`，值里不要有未加引号的空格或 `$`；用 `secrets.token_urlsafe` 生成的密钥是安全的 |
 | `stopasgroup=true` / `killasgroup=true` | 已在配置里，停止时会把 uvicorn 的 worker 子进程一起收掉，避免端口残留 |
 
@@ -423,7 +423,7 @@ zip 内结构即第 4.1 节的目录；大小上限 `PUB_TOOLS_MAX_BUNDLE_BYTES`
 ### 8.1 日志
 
 - 用 systemd 启动：`sudo journalctl -u pub-tools -f`
-- 用 Supervisor 启动：`sudo supervisorctl tail -f pub-tools stderr`，文件在 `/var/log/pub-tools/pub-tools.err.log` 与 `pub-tools.out.log`
+- 用 Supervisor 启动：`sudo supervisorctl tail -f pub-tools stderr`，文件在 `/apt/logs/pubtools/pubtools.err.log` 与 `pubtools.out.log`
 
 服务本身不打印密钥、token；排障主要看 HTTP 状态码与返回的 `error.code / errcode`。Nginx 访问日志在 `/var/log/nginx/access.log`。
 
