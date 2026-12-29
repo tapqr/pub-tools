@@ -20,6 +20,7 @@ env/
 *.pem
 *.key
 *.crt
+.workbuddy/
 
 # Runtime state (SQLite db, caches)
 data/

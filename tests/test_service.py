@@ -5,6 +5,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import sqlite3
 import sys
 import time
@@ -521,6 +522,33 @@ def test_client_bundle_and_signature_roundtrip(tmp_path: Path) -> None:
     headers["x-idempotency-key"] = "tampered"
     with pytest.raises(Exception):
         verify_request(SECRET, headers, body, 300, NonceStore())
+
+
+def test_client_loads_dotenv_without_overriding_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import push as client_mod
+
+    env_file = tmp_path / "client.env"
+    env_file.write_text(
+        "# comment\n"
+        "\n"
+        "PUB_TOOLS_SERVER=https://push.example.com\n"
+        "export PUB_TOOLS_SHARED_SECRET='quoted-secret-value-0123456789abcdef'\n"
+        "PUB_TOOLS_EXISTING=from-file\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("PUB_TOOLS_SERVER", raising=False)
+    monkeypatch.delenv("PUB_TOOLS_SHARED_SECRET", raising=False)
+    monkeypatch.setenv("PUB_TOOLS_EXISTING", "from-env")
+
+    used = client_mod.load_env_file(str(env_file))
+
+    assert used == str(env_file)
+    assert os.environ["PUB_TOOLS_SERVER"] == "https://push.example.com"
+    assert os.environ["PUB_TOOLS_SHARED_SECRET"] == "quoted-secret-value-0123456789abcdef"
+    # explicit environment variables win over the .env file
+    assert os.environ["PUB_TOOLS_EXISTING"] == "from-env"
+    with pytest.raises(SystemExit):
+        client_mod.load_env_file(str(tmp_path / "missing.env"))
 
 
 # ---- multi-instance (shared SQLite file) --------------------------------

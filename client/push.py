@@ -13,6 +13,10 @@ Article directory layout:
 Environment variables:
   PUB_TOOLS_SERVER          service base URL, e.g. https://push.example.com
   PUB_TOOLS_SHARED_SECRET   same HMAC key configured on the server
+
+Both variables (and any others) can also live in a local .env file in the
+current directory or the project root; explicit environment variables and
+command-line flags take precedence over the file.
 """
 from __future__ import annotations
 
@@ -35,6 +39,51 @@ SKIP_NAMES = {".ds_store", "thumbs.db", "desktop.ini"}
 # Only files the server actually consumes are transmitted; anything else in the
 # directory (notes, .env, source markdown, ...) stays on this machine.
 BUNDLE_EXTENSIONS = {".json", ".html", ".htm", ".jpg", ".jpeg", ".png"}
+
+
+def parse_env_file(path: str) -> dict[str, str]:
+    """Parse a simple KEY=value .env file (comments, export prefix, quotes)."""
+    values: dict[str, str] = {}
+    with open(path, encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("export "):
+                line = line[len("export "):].strip()
+            if "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                value = value[1:-1]
+            if key:
+                values[key] = value
+    return values
+
+
+def load_env_file(path: str | None = None) -> str | None:
+    """Load KEY=value pairs into os.environ without overriding existing vars.
+
+    Without an explicit path, look for ./.env first and then the project root
+    .env (the directory containing client/). Returns the file used, if any.
+    """
+    if path:
+        candidates = [path]
+    else:
+        candidates = [os.path.join(os.getcwd(), ".env")]
+        project_env = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+        if project_env not in candidates:
+            candidates.append(project_env)
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            for key, value in parse_env_file(candidate).items():
+                os.environ.setdefault(key, value)
+            return candidate
+    if path:
+        raise SystemExit(f"env file not found: {path}")
+    return None
 
 
 def build_bundle(article_dir: str) -> tuple[bytes, list[str]]:
@@ -96,19 +145,24 @@ def send(request: urllib.request.Request, timeout: float) -> tuple[int, str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Push a local article bundle to the pub-tools service")
     parser.add_argument("--dir", required=True, help="article directory containing meta.json")
-    parser.add_argument("--server", default=os.environ.get("PUB_TOOLS_SERVER", ""), help="service base URL")
-    parser.add_argument("--secret", default=os.environ.get("PUB_TOOLS_SHARED_SECRET", ""), help="shared HMAC secret")
+    parser.add_argument("--env-file", default="", help="path to a .env file (default: ./.env, then project root .env)")
+    parser.add_argument("--server", default="", help="service base URL (default: PUB_TOOLS_SERVER)")
+    parser.add_argument("--secret", default="", help="shared HMAC secret (default: PUB_TOOLS_SHARED_SECRET)")
     parser.add_argument("--mode", choices=("draft", "publish"), default="draft", help="draft: write to draft box; publish: submit for publishing")
     parser.add_argument("--idempotency-key", default="", help="defaults to a hash of the bundle so retries never duplicate drafts")
     parser.add_argument("--timeout", type=float, default=120.0, help="HTTP timeout in seconds")
     parser.add_argument("--bundle-out", default="", help="also save the generated zip bundle to this path")
     args = parser.parse_args(argv)
 
-    if not args.server:
-        parser.error("--server or PUB_TOOLS_SERVER is required")
-    if not args.secret or len(args.secret) < 32:
-        parser.error("--secret or PUB_TOOLS_SHARED_SECRET is required (at least 32 characters)")
-    if not args.server.lower().startswith(("https://", "http://127.0.0.1", "http://localhost")):
+    load_env_file(args.env_file or None)
+    server = args.server or os.environ.get("PUB_TOOLS_SERVER", "")
+    secret = args.secret or os.environ.get("PUB_TOOLS_SHARED_SECRET", "")
+
+    if not server:
+        parser.error("--server, PUB_TOOLS_SERVER, or PUB_TOOLS_SERVER in .env is required")
+    if not secret or len(secret) < 32:
+        parser.error("--secret, PUB_TOOLS_SHARED_SECRET, or PUB_TOOLS_SHARED_SECRET in .env is required (at least 32 characters)")
+    if not server.lower().startswith(("https://", "http://127.0.0.1", "http://localhost")):
         parser.error("use https:// for the server URL (plain http is only allowed for local testing)")
 
     bundle, skipped = build_bundle(args.dir)
@@ -127,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     status, text = 0, ""
     for attempt in range(4):
         # Fresh timestamp/nonce per attempt; the idempotency key stays the same.
-        request = build_signed_request(args.server, args.secret, body, idempotency_key)
+        request = build_signed_request(server, secret, body, idempotency_key)
         status, text = send(request, args.timeout)
         if status == 409 and "idempotency_in_progress" in text and attempt < 3:
             print("another push with this key is still processing; retrying in 3s...", file=sys.stderr)

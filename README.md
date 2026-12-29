@@ -47,12 +47,24 @@ mkdir -p data
 
 ### 客户端
 
-```bash
-export PUB_TOOLS_SERVER="http://127.0.0.1:8787"
-export PUB_TOOLS_SHARED_SECRET="与服务端相同的共享密钥"
+在项目根目录准备 `.env`（已被 `.gitignore` 忽略）：
 
-python3 client/push.py --dir example/article
+```bash
+PUB_TOOLS_SERVER=https://push.example.com
+PUB_TOOLS_SHARED_SECRET=与服务端相同的共享密钥
 ```
+
+然后直接推送即可（脚本会自动读取当前目录或项目根目录的 `.env`，命令行参数和环境变量优先）：
+
+```bash
+# 推送仓库自带的示例文章
+python3 client/push.py --dir example/article
+
+# 或推送 article/ 下自己生成的文章目录（article/ 已被 .gitignore 忽略，不会提交到仓库）
+python3 client/push.py --dir ./article/<文章目录> --mode draft
+```
+
+`--dir` 可以指向任意包含 `meta.json` 的文章目录；`example/article` 只是仓库里的演示样例。
 
 常用参数：
 
@@ -61,6 +73,7 @@ python3 client/push.py --dir example/article
 | `--dir` | 文章目录（必须含 `meta.json`） |
 | `--mode draft\|publish` | `draft` 写草稿箱（默认）；`publish` 建草稿并提交发布（需企业已认证账号） |
 | `--idempotency-key` | 默认取 bundle 的 SHA-256 前 32 位，重试不会重复建草稿 |
+| `--env-file` | 指定 `.env` 路径（默认先找 `./.env`，再找项目根目录 `.env`） |
 | `--timeout` | HTTP 超时，默认 120 秒 |
 | `--bundle-out` | 额外保存生成的 zip 便于排查 |
 

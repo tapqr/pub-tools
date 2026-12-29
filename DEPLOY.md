@@ -266,12 +266,22 @@ my-article/
 
 ### 4.2 推送
 
-Linux / macOS：
+Linux / macOS（推荐：把配置放进本机 `.env`，脚本自动读取）：
+
+```bash
+# 项目根目录或当前目录的 .env
+PUB_TOOLS_SERVER=https://push.example.com
+PUB_TOOLS_SHARED_SECRET=与服务器 /apt/servers/pub-tools/.env 中相同的值
+
+python3 client/push.py --dir ./my-article                    # 默认 --mode draft
+```
+
+也可以用环境变量（优先级高于 `.env`）：
 
 ```bash
 export PUB_TOOLS_SERVER="https://push.example.com"
 export PUB_TOOLS_SHARED_SECRET="与服务器 /apt/servers/pub-tools/.env 中相同的值"
-python3 client/push.py --dir ./my-article                    # 默认 --mode draft
+python3 client/push.py --dir ./my-article
 ```
 
 Windows PowerShell：
@@ -287,8 +297,9 @@ python client\push.py --dir .\my-article
 | 参数 | 说明 |
 |---|---|
 | `--dir` | 文章目录（必须含 `meta.json`） |
-| `--server` | 服务地址，默认取 `PUB_TOOLS_SERVER` |
-| `--secret` | 共享密钥，默认取 `PUB_TOOLS_SHARED_SECRET`（建议用环境变量，避免进命令历史） |
+| `--env-file` | 指定 `.env` 路径，默认先找 `./.env`，再找项目根目录 `.env` |
+| `--server` | 服务地址，默认取 `PUB_TOOLS_SERVER`（命令行 > 环境变量 > `.env`） |
+| `--secret` | 共享密钥，默认取 `PUB_TOOLS_SHARED_SECRET`（建议用环境变量或 `.env`，避免进命令历史） |
 | `--mode draft\|publish` | `draft` 写草稿箱（默认）；`publish` 建草稿后提交发布（需企业已认证） |
 | `--idempotency-key` | 默认取 bundle 的 SHA-256 前 32 位，**同一内容重试不会重复建草稿**；同内容确实要再发一篇时手工指定一个新 key |
 | `--timeout` | HTTP 超时，默认 120 秒 |
